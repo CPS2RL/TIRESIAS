@@ -36,8 +36,8 @@ The source code we use is the Matter project's connectedhomeip repository on Git
 From the extracted SDK root, apply both patches:
 
 ```bash
-patch -p1 < /path/to/matterdiff_hardware_ttt/controller_fixes/PASESession.patch
-patch -p1 < /path/to/matterdiff_hardware_ttt/controller_fixes/PASESession_Adversarial.patch
+patch -p1 < /path/to/TIRESIAS/controller_fixes/PASESession.patch
+patch -p1 < /path/to/TIRESIAS/controller_fixes/PASESession_Adversarial.patch
 source scripts/activate.sh
 ./scripts/examples/gn_build_example.sh examples/chip-tool out/linux-x64-chip-tool
 ```
