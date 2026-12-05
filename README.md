@@ -81,8 +81,6 @@ This requires Bluetooth on the host machine.
 ## Run TTT with guided Wp
 
 
-## Running the learner
-
 1. Start the SUL server, replacing the placeholder values with your device's settings:
 
    ```bash
