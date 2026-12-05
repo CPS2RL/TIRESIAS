@@ -1,0 +1,49 @@
+digraph g {
+
+	s0 [shape="circle" label="0"];
+	s1 [shape="circle" label="1"];
+	s2 [shape="circle" label="2"];
+	s3 [shape="circle" label="3"];
+	s4 [shape="circle" label="4"];
+	s5 [shape="circle" label="5"];
+	s0 -> s5 [label="PASE_PBKDF_REQUEST / PASE_PBKDF_SENT"];
+	s0 -> s0 [label="PASE_PAKE1 / SESSION_ERROR"];
+	s0 -> s1 [label="PASE_PAKE3 / SESSION_ERROR"];
+	s0 -> s5 [label="PASE_PBKDF_ZERO_RANDOM / PASE_PBKDF_SENT"];
+	s0 -> s0 [label="PASE_PAKE1_DUP_TAG / SESSION_ERROR"];
+	s0 -> s2 [label="PASE_PBKDF_WRONG_PASSCODE / PASE_PBKDF_SENT"];
+	s1 -> s1 [label="PASE_PBKDF_REQUEST / SESSION_ERROR"];
+	s1 -> s1 [label="PASE_PAKE1 / SESSION_ERROR"];
+	s1 -> s1 [label="PASE_PAKE3 / SESSION_ERROR"];
+	s1 -> s1 [label="PASE_PBKDF_ZERO_RANDOM / SESSION_ERROR"];
+	s1 -> s1 [label="PASE_PAKE1_DUP_TAG / SESSION_ERROR"];
+	s1 -> s2 [label="PASE_PBKDF_WRONG_PASSCODE / PASE_PBKDF_SENT"];
+	s2 -> s1 [label="PASE_PBKDF_REQUEST / PASE_PBKDF_SENT"];
+	s2 -> s1 [label="PASE_PAKE1 / SESSION_ERROR"];
+	s2 -> s1 [label="PASE_PAKE3 / SESSION_ERROR"];
+	s2 -> s1 [label="PASE_PBKDF_ZERO_RANDOM / SESSION_ERROR"];
+	s2 -> s1 [label="PASE_PAKE1_DUP_TAG / SESSION_ERROR"];
+	s2 -> s3 [label="PASE_PBKDF_WRONG_PASSCODE / SESSION_ERROR"];
+	s3 -> s3 [label="PASE_PBKDF_REQUEST / SESSION_ERROR"];
+	s3 -> s3 [label="PASE_PAKE1 / SESSION_ERROR"];
+	s3 -> s3 [label="PASE_PAKE3 / SESSION_ERROR"];
+	s3 -> s3 [label="PASE_PBKDF_ZERO_RANDOM / SESSION_ERROR"];
+	s3 -> s3 [label="PASE_PAKE1_DUP_TAG / SESSION_ERROR"];
+	s3 -> s3 [label="PASE_PBKDF_WRONG_PASSCODE / SESSION_ERROR"];
+	s4 -> s1 [label="PASE_PBKDF_REQUEST / PASE_PBKDF_SENT"];
+	s4 -> s1 [label="PASE_PAKE1 / SESSION_ERROR"];
+	s4 -> s3 [label="PASE_PAKE3 / PASE_COMPLETE"];
+	s4 -> s1 [label="PASE_PBKDF_ZERO_RANDOM / SESSION_ERROR"];
+	s4 -> s1 [label="PASE_PAKE1_DUP_TAG / SESSION_ERROR"];
+	s4 -> s3 [label="PASE_PBKDF_WRONG_PASSCODE / SESSION_ERROR"];
+	s5 -> s1 [label="PASE_PBKDF_REQUEST / PASE_PBKDF_SENT"];
+	s5 -> s4 [label="PASE_PAKE1 / PASE_PAKE1_SENT"];
+	s5 -> s1 [label="PASE_PAKE3 / SESSION_ERROR"];
+	s5 -> s1 [label="PASE_PBKDF_ZERO_RANDOM / SESSION_ERROR"];
+	s5 -> s4 [label="PASE_PAKE1_DUP_TAG / PASE_PAKE1_SENT"];
+	s5 -> s3 [label="PASE_PBKDF_WRONG_PASSCODE / SESSION_ERROR"];
+
+__start0 [label="" shape="none" width="0" height="0"];
+__start0 -> s0;
+
+}
