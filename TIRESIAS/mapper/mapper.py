@@ -29,7 +29,7 @@ _IM_STATUS_RE  = re.compile(r"status\s*=\s*(0x[0-9a-fA-F]+)\s*\(([A-Z_]+)\)")
 _PASE_MESSAGE_ID = re.compile(r'\[e:([^\s]+) s:(\d+) m:(\d+)')
 _PASE_SEND_COMMANDS = {
     ('pase', 'use-pbkdf-request'): ('pbkdfparamrequest', 'received pbkdf param response'),
-    ('pase', 'malformed-pbkdf-zerorandom'): ('pbkdfparamrequest', 'msg retransmission'),
+    ('pase', 'malformed-pbkdf-zerorandom'): ('pbkdfparamrequest', 'received pbkdf param response'),
     ('pase', 'use-pake1'): ('pase_pake1', 'received spake2p msg2'),
     ('pase', 'malformed-pake1-duptag'): ('pase_pake1', 'received spake2p msg2'),
 }

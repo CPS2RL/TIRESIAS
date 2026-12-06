@@ -1,6 +1,6 @@
 import logging
 
-from mapper.mapper import Mapper, HarnessError, pase_sent_successfully
+from mapper.mapper import Mapper, HarnessError
 from mapper.parameter_store import ParameterStore
 from learner.alphabet import OutputSymbol
 from PASE.alphabet import PaseInputSymbol, PaseOutputSymbol
@@ -58,10 +58,10 @@ class PaseMapper:
         s = self.store
         out = self.base._send(
             f"pase malformed-pbkdf-zerorandom {s.node_id} {s.pin} {s.ip} {s.port}",
-            wait_for="msg retransmission",
+            wait_for="received pbkdf param response",
             wait_for_timeout=30
         )
-        if self.base._ok(out) or pase_sent_successfully(out, "pbkdfparamrequest"):
+        if self.base._ok(out):
             return PaseOutputSymbol.PASE_PBKDF_SENT
         return PaseOutputSymbol.SESSION_ERROR
 
@@ -95,6 +95,6 @@ class PaseMapper:
         )
 
 
-        if "received pbkdf param response" in out.lower() and self.base._ok(out):
+        if "received pbkdf param response" in out.lower():
             return PaseOutputSymbol.PASE_PBKDF_SENT
         return PaseOutputSymbol.SESSION_ERROR

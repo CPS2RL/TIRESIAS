@@ -6054,7 +6054,7 @@ index cb296f3..bb70ad0 100644
 +}
 \ No newline at end of file
 diff --git a/scripts/codegen.py b/scripts/codegen.py
-index af3cc92..932ec38 100644
+index af3cc92..932ec38 100755
 --- a/scripts/codegen.py
 +++ b/scripts/codegen.py
 @@ -61,7 +61,15 @@ class ListGeneratedFilesStorage(GeneratorStorage):
@@ -7679,10 +7679,20 @@ index 0000000..97683ed
 +} // namespace chip
 \ No newline at end of file
 diff --git a/src/protocols/secure_channel/PASESession.cpp b/src/protocols/secure_channel/PASESession.cpp
-index d423dc4..e5281a6 100644
+index d423dc4..6807cda 100644
 --- a/src/protocols/secure_channel/PASESession.cpp
 +++ b/src/protocols/secure_channel/PASESession.cpp
-@@ -199,6 +199,11 @@ CHIP_ERROR PASESession::SetupSpake2p()
+@@ -141,6 +141,9 @@ void PASESession::Clear()
+     // It's done so that no security related information will be leaked.
+     memset(&mPASEVerifier, 0, sizeof(mPASEVerifier));
+     mNextExpectedMsg.ClearValue();
++    memset(mCachedPake1X, 0, sizeof(mCachedPake1X));
++    mCachedPake1XLen = 0;
++    mPake1Sent      = false;
+ 
+     mSpake2p.Clear();
+     mCommissioningHash.Clear();
+@@ -199,6 +202,11 @@ CHIP_ERROR PASESession::SetupSpake2p()
      MutableByteSpan contextSpan{ context };
  
      ReturnErrorOnFailure(mCommissioningHash.Finish(contextSpan));
@@ -7694,7 +7704,7 @@ index d423dc4..e5281a6 100644
      ReturnErrorOnFailure(mSpake2p.Init(contextSpan.data(), contextSpan.size()));
  
      return CHIP_NO_ERROR;
-@@ -237,7 +242,7 @@ CHIP_ERROR PASESession::WaitForPairing(SessionManager & sessionManager, const Sp
+@@ -237,7 +245,7 @@ CHIP_ERROR PASESession::WaitForPairing(SessionManager & sessionManager, const Sp
      memmove(&mPASEVerifier, &verifier, sizeof(verifier));
  
      mIterationCount = pbkdf2IterCount;
@@ -7703,7 +7713,24 @@ index d423dc4..e5281a6 100644
      mPairingComplete = false;
      mLocalMRPConfig  = MakeOptional(mrpLocalConfig.ValueOr(GetDefaultMRPConfig()));
  
-@@ -384,7 +389,7 @@ CHIP_ERROR PASESession::SendPBKDFParamRequest()
+@@ -300,7 +308,7 @@ void PASESession::OnResponseTimeout(ExchangeContext * ec)
+                    ChipLogError(SecureChannel, "PASESession::OnResponseTimeout exchange doesn't match"));
+     // If we were waiting for something, mNextExpectedMsg had better have a value.
+     ChipLogError(SecureChannel, "PASESession timed out while waiting for a response from the peer. Expected message type was %u",
+-                 to_underlying(mNextExpectedMsg.Value()));
++                 static_cast<unsigned>(mNextExpectedMsg.HasValue() ? to_underlying(mNextExpectedMsg.Value()) : 0xFF));
+     MATTER_TRACE_COUNTER("PASETimeout");
+     // Discard the exchange so that Clear() doesn't try closing it.  The
+     // exchange will handle that.
+@@ -344,6 +352,7 @@ CHIP_ERROR PASESession::ReadSessionParamsIfPresent(const TLV::Tag & expectedSess
+ CHIP_ERROR PASESession::SendPBKDFParamRequest()
+ {
+     MATTER_TRACE_SCOPE("SendPBKDFParamRequest", "PASESession");
++    VerifyOrReturnError(mExchangeCtxt.HasValue(), CHIP_ERROR_INCORRECT_STATE);
+ 
+     VerifyOrReturnError(GetLocalSessionId().HasValue(), CHIP_ERROR_INCORRECT_STATE);
+ 
+@@ -384,7 +393,7 @@ CHIP_ERROR PASESession::SendPBKDFParamRequest()
      ReturnErrorOnFailure(mExchangeCtxt.Value()->SendMessage(MsgType::PBKDFParamRequest, std::move(req),
                                                              SendFlags(SendMessageFlags::kExpectResponse)));
  
@@ -7712,7 +7739,7 @@ index d423dc4..e5281a6 100644
  
  #if CHIP_PROGRESS_LOGGING
      const auto localMRPConfig = mLocalMRPConfig.Value();
-@@ -516,7 +521,7 @@ CHIP_ERROR PASESession::SendPBKDFParamResponse(ByteSpan initiatorRandom, bool in
+@@ -516,7 +525,7 @@ CHIP_ERROR PASESession::SendPBKDFParamResponse(ByteSpan initiatorRandom, bool in
                                                              SendFlags(SendMessageFlags::kExpectResponse)));
      ChipLogDetail(SecureChannel, "Sent PBKDF param response");
  
@@ -7721,7 +7748,7 @@ index d423dc4..e5281a6 100644
  
      return CHIP_NO_ERROR;
  }
-@@ -609,8 +614,16 @@ CHIP_ERROR PASESession::HandlePBKDFParamResponse(System::PacketBufferHandle && m
+@@ -609,8 +618,17 @@ CHIP_ERROR PASESession::HandlePBKDFParamResponse(System::PacketBufferHandle && m
                                 kSpake2p_WS_Length);
      SuccessOrExit(err);
  
@@ -7735,12 +7762,21 @@ index d423dc4..e5281a6 100644
 +    }
 +    else
 +    {
++        mExchangeCtxt.Value()->WillSendMessage();
 +        ChipLogProgress(SecureChannel, "Manual mode: NOT auto-sending Msg1 - waiting for manual trigger");
 +    }
  
  exit:
      if (err != CHIP_NO_ERROR)
-@@ -636,21 +649,89 @@ CHIP_ERROR PASESession::SendMsg1()
+@@ -623,6 +641,7 @@ exit:
+ CHIP_ERROR PASESession::SendMsg1()
+ {
+     MATTER_TRACE_SCOPE("SendMsg1", "PASESession");
++    VerifyOrReturnError(mExchangeCtxt.HasValue(), CHIP_ERROR_INCORRECT_STATE);
+     const size_t max_msg_len       = TLV::EstimateStructOverhead(kMAX_Point_Length);
+     System::PacketBufferHandle msg = System::PacketBufferHandle::New(max_msg_len);
+     VerifyOrReturnError(!msg.IsNull(), CHIP_ERROR_NO_MEMORY);
+@@ -636,21 +655,89 @@ CHIP_ERROR PASESession::SendMsg1()
      uint8_t X[kMAX_Point_Length];
      size_t X_len = sizeof(X);
  
@@ -7832,7 +7868,7 @@ index d423dc4..e5281a6 100644
  CHIP_ERROR PASESession::HandleMsg1_and_SendMsg2(System::PacketBufferHandle && msg1)
  {
      MATTER_TRACE_SCOPE("HandleMsg1_and_SendMsg2", "PASESession");
-@@ -710,7 +791,7 @@ CHIP_ERROR PASESession::HandleMsg1_and_SendMsg2(System::PacketBufferHandle && ms
+@@ -710,7 +797,7 @@ CHIP_ERROR PASESession::HandleMsg1_and_SendMsg2(System::PacketBufferHandle && ms
              mExchangeCtxt.Value()->SendMessage(MsgType::PASE_Pake2, std::move(msg2), SendFlags(SendMessageFlags::kExpectResponse));
          SuccessOrExit(err);
  
@@ -7841,7 +7877,7 @@ index d423dc4..e5281a6 100644
      }
  
      ChipLogDetail(SecureChannel, "Sent spake2p msg2");
-@@ -767,33 +848,35 @@ CHIP_ERROR PASESession::HandleMsg2_and_SendMsg3(System::PacketBufferHandle && ms
+@@ -767,33 +854,36 @@ CHIP_ERROR PASESession::HandleMsg2_and_SendMsg3(System::PacketBufferHandle && ms
      SuccessOrExit(err = tlvReader.ExitContainer(containerType));
  
      SuccessOrExit(err = mSpake2p.ComputeRoundTwo(Y, Y_len, verifier, &verifier_len));
@@ -7875,6 +7911,7 @@ index d423dc4..e5281a6 100644
 +    }
 +    else
 +    {
++        mExchangeCtxt.Value()->WillSendMessage();
 +        ChipLogProgress(SecureChannel, "Manual mode: NOT auto-sending Msg3 - waiting for manual trigger");
 +        // Store the verifier for later manual sending
 +        memcpy(mKe, verifier, verifier_len);
@@ -7885,7 +7922,7 @@ index d423dc4..e5281a6 100644
  exit:
  
      if (err != CHIP_NO_ERROR)
-@@ -902,9 +985,9 @@ CHIP_ERROR PASESession::ValidateReceivedMessage(ExchangeContext * exchange, cons
+@@ -902,9 +992,9 @@ CHIP_ERROR PASESession::ValidateReceivedMessage(ExchangeContext * exchange, cons
      mExchangeCtxt.Value()->UseSuggestedResponseTimeout(kExpectedHighProcessingTime);
  
      VerifyOrReturnError(!msg.IsNull(), CHIP_ERROR_INVALID_ARGUMENT);
@@ -8014,10 +8051,10 @@ index d2db297..a460b0a 100644
      uint32_t mSetupPINCode;
 diff --git a/src/protocols/secure_channel/PASESession_Adversarial.cpp b/src/protocols/secure_channel/PASESession_Adversarial.cpp
 new file mode 100644
-index 0000000..a2d7c7b
+index 0000000..5a2c232
 --- /dev/null
 +++ b/src/protocols/secure_channel/PASESession_Adversarial.cpp
-@@ -0,0 +1,1155 @@
+@@ -0,0 +1,1169 @@
 +#include "PASESession.h"
 +
 +#include <crypto/CHIPCryptoPAL.h>
@@ -8269,8 +8306,21 @@ index 0000000..a2d7c7b
 +CHIP_ERROR PASESession::SendMalformedPake1_DuplicateTag()
 +{
 +    MATTER_TRACE_SCOPE("SendMalformedPake1_DuplicateTag", "PASESession");
++    VerifyOrReturnError(mExchangeCtxt.HasValue(), CHIP_ERROR_INCORRECT_STATE);
 +    uint8_t X[kMAX_Point_Length]; size_t X_len = sizeof(X);
-+    ReturnErrorOnFailure(mSpake2p.ComputeRoundOne(nullptr, 0, X, &X_len));
++    if (mPake1Sent)
++    {
++        VerifyOrReturnError(mCachedPake1XLen == sizeof(X), CHIP_ERROR_INTERNAL);
++        memcpy(X, mCachedPake1X, mCachedPake1XLen);
++    }
++    else
++    {
++        ReturnErrorOnFailure(mSpake2p.ComputeRoundOne(nullptr, 0, X, &X_len));
++        VerifyOrReturnError(X_len == sizeof(X), CHIP_ERROR_INTERNAL);
++        memcpy(mCachedPake1X, X, X_len);
++        mCachedPake1XLen = X_len;
++        mPake1Sent       = true;
++    }
 +    // NOTE: the field is written twice (duplicate tag), so the buffer must hold
 +    // two copies of the payload plus per-field TLV overhead, not
 +    // EstimateStructOverhead(kMAX_Point_Length * 2) -- that estimates overhead
@@ -8390,6 +8440,7 @@ index 0000000..a2d7c7b
 +CHIP_ERROR PASESession::SendMalformedPBKDF_ZeroRandom()
 +{
 +    MATTER_TRACE_SCOPE("SendMalformedPBKDF_ZeroRandom", "PASESession");
++    VerifyOrReturnError(mExchangeCtxt.HasValue(), CHIP_ERROR_INCORRECT_STATE);
 +    VerifyOrReturnError(GetLocalSessionId().HasValue(), CHIP_ERROR_INCORRECT_STATE);
 +    uint8_t rand[kPBKDFParamRandomNumberSize]; memset(rand, 0, sizeof(rand));
 +    // Also store in mPBKDFLocalRandomData so HandlePBKDFParamResponse can use it
